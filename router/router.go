@@ -13,6 +13,7 @@ func Router() *mux.Router {
 	r.HandleFunc("/shortenUrl", controller.Shorten_url).Methods("POST")
 	r.HandleFunc("/redirectUrl/{id}", controller.Redirect).Methods("GET")
 	r.HandleFunc("/statsUrl/{id}", controller.StatsUrl).Methods("GET")
+	r.HandleFunc("/shortenUrlWithAlias", controller.ShortenUrlWithAlias).Methods("POST")
 
 	return r
 }

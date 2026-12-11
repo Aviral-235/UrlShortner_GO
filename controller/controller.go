@@ -14,6 +14,12 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
+var collection *mongo.Collection
+func Init(c *mongo.Collection) {
+	collection = c
+}
+
+
 func Greetings(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 
@@ -22,6 +28,7 @@ func Greetings(w http.ResponseWriter, r *http.Request) {
 }
 
 func Shorten_url(w http.ResponseWriter, r *http.Request) {
+
 	w.Header().Set("Content-Type", "application/json")
 
 	var urlTemp model.Url
@@ -94,11 +101,6 @@ func Redirect(w http.ResponseWriter, r *http.Request) {
 
 }
 
-var collection *mongo.Collection
-
-func Init(c *mongo.Collection) {
-	collection = c
-}
 
 func StatsUrl(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
@@ -126,4 +128,77 @@ func StatsUrl(w http.ResponseWriter, r *http.Request) {
 		CreatedAt: link.CreatedAt,
 	})
 
+}
+
+func ShortenUrlWithAlias(w http.ResponseWriter, r *http.Request) {
+
+	w.Header().Set("Content-Type", "application/json")
+
+	var urlTemp model.Url
+
+	err := json.NewDecoder(r.Body).Decode(&urlTemp)
+
+	var alias string = urlTemp.Alias
+	if err != nil {
+		http.Error(w, "invalid json", http.StatusBadRequest)
+		return
+	}
+	if !IsValidUrl(urlTemp.UrlId) {
+		http.Error(w, "Invalid url String", http.StatusBadRequest)
+		return
+	}
+
+	if IsEmpty(urlTemp) {
+		http.Error(w, "url is empty", http.StatusBadRequest)
+		return
+	}
+
+	var code = ""
+	saved := false
+	if alias != "" {
+		_, err := collection.InsertOne(context.Background(), model.Link{
+			Code:      urlTemp.Alias,
+			LongURL:   urlTemp.UrlId,
+			CreatedAt: time.Now(),
+		})
+
+		if mongo.IsDuplicateKeyError(err) {
+			http.Error(w,"Alias already taken",http.StatusConflict)
+			return
+		}
+		if err != nil {
+			http.Error(w, "Invalid alias", http.StatusBadGateway)
+			return
+		}
+
+		json.NewEncoder(w).Encode(model.Response{ResponseId: alias})
+
+	} else {
+		for i := 0; i < 3; i++ {
+			code = generateCode()
+
+			ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+			defer cancel()
+
+			_, err = collection.InsertOne(ctx, model.Link{
+				Code:      code,
+				LongURL:   urlTemp.UrlId,
+				CreatedAt: time.Now(),
+			})
+
+			if err == nil {
+				saved = true
+				break
+			} else if !mongo.IsDuplicateKeyError(err) { //checks if the error is something else other than a key duplicate error ie. something else went wrong
+				http.Error(w, "could not save link", http.StatusInternalServerError)
+				return
+			}
+
+		}
+		if !saved {
+			http.Error(w, "could not generate a unique code", http.StatusInternalServerError)
+			return
+		}
+		json.NewEncoder(w).Encode(model.Response{ResponseId: code})
+	}
 }

@@ -2,12 +2,10 @@ package model
 
 import "time"
 
-func model() {
-
-}
 
 type Url struct {
 	UrlId string `json:"urlid"`
+	Alias string `bson:"alias"`
 }
 
 type Response struct {
