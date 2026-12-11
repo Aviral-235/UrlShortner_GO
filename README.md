@@ -16,7 +16,7 @@ A backend service that turns long URLs into short codes, redirects visitors to t
 - **Input validation** with clear status codes (400, 404, 409, 500)
 - **Request timeouts** on every database call so a slow database can't hang the server
 - **Deployed** with configuration read from environment variables
-- **Web page to create links and check click counts, served by the same Go server
+- **Web page** to create links and check click counts, served by the same Go server
 ## Tech stack
 
 | Concern | Choice |
