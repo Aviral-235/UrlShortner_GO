@@ -16,7 +16,7 @@ A backend service that turns long URLs into short codes, redirects visitors to t
 - **Input validation** with clear status codes (400, 404, 409, 500)
 - **Request timeouts** on every database call so a slow database can't hang the server
 - **Deployed** with configuration read from environment variables
-
+- **Web page to create links and check click counts, served by the same Go server
 ## Tech stack
 
 | Concern | Choice |
@@ -174,13 +174,13 @@ Dependencies point one way: `main` imports `router`, `router` imports `controlle
 - No authentication, so anyone can create links
 - No rate limiting
 - No automated tests yet
-- No web page yet: the service is used through its API
+
 
 ## Roadmap
 
 - [x] Custom aliases
 - [x] Deployment
-- [ ] Simple web page to create and test links
+- [x] Simple web page to create and test links
 - [ ] Graceful shutdown that waits for in-flight click updates
 - [ ] Link expiry dates
 - [ ] Unit and integration tests
