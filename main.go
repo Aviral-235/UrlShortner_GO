@@ -22,6 +22,11 @@ func main() {
 		log.Println("no .env file found!", err)
 	}
 	uri := os.Getenv("connectionString")
+	port :=os.Getenv("PORT")
+
+	if(port==""){
+		port="8080"
+	}
 
 	if uri == "" {
 		log.Fatal("The connection string is empty")
@@ -57,7 +62,6 @@ func main() {
 	fmt.Printf("MongoDB connection successfull")
 
 	r := router.Router()
-
-	log.Fatal(http.ListenAndServe(":8080", r))
+	log.Fatal(http.ListenAndServe(":"+port, r))
 
 }
