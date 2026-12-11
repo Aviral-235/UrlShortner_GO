@@ -9,7 +9,7 @@ import (
 func Router() *mux.Router {
 	r := mux.NewRouter()
 
-	r.HandleFunc("/", controller.Greetings).Methods("GET")
+	r.HandleFunc("/", controller.Home).Methods("GET")
 	r.HandleFunc("/shortenUrl", controller.Shorten_url).Methods("POST")
 	r.HandleFunc("/redirectUrl/{id}", controller.Redirect).Methods("GET")
 	r.HandleFunc("/statsUrl/{id}", controller.StatsUrl).Methods("GET")

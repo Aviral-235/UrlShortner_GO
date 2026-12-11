@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -15,10 +16,10 @@ import (
 )
 
 var collection *mongo.Collection
+
 func Init(c *mongo.Collection) {
 	collection = c
 }
-
 
 func Greetings(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
@@ -101,7 +102,6 @@ func Redirect(w http.ResponseWriter, r *http.Request) {
 
 }
 
-
 func StatsUrl(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 
@@ -163,7 +163,7 @@ func ShortenUrlWithAlias(w http.ResponseWriter, r *http.Request) {
 		})
 
 		if mongo.IsDuplicateKeyError(err) {
-			http.Error(w,"Alias already taken",http.StatusConflict)
+			http.Error(w, "Alias already taken", http.StatusConflict)
 			return
 		}
 		if err != nil {
@@ -201,4 +201,15 @@ func ShortenUrlWithAlias(w http.ResponseWriter, r *http.Request) {
 		}
 		json.NewEncoder(w).Encode(model.Response{ResponseId: code})
 	}
+}
+
+//for frontend
+
+//go:embed static/index.html
+
+var indexPage []byte
+
+func Home(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Write(indexPage)
 }

@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>URL Shortener</title>
+<style>
+  :root {
+    --paper: #f6f7f9;
+    --ink: #101828;
+    --muted: #5b6475;
+    --line: #d6dbe4;
+    --field: #ffffff;
+    --accent: #2457f5;
+    --accent-ink: #ffffff;
+    --error: #b42318;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #0e1320;
+      --ink: #e9edf5;
+      --muted: #9aa4b8;
+      --line: #2a3246;
+      --field: #151c2c;
+      --accent: #7f9cff;
+      --accent-ink: #0e1320;
+      --error: #ff8a7a;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 640px; margin: 0 auto; padding: 4rem 1.25rem 3rem; }
+
+  h1 { font-size: 2.5rem; line-height: 1.1; letter-spacing: -0.03em; margin: 0 0 0.6rem; }
+  h2 { font-size: 1.05rem; margin: 0 0 0.6rem; }
+  .lead { color: var(--muted); margin: 0 0 2rem; max-width: 46ch; }
+
+  label { display: block; font-weight: 600; font-size: 0.92rem; margin: 1.1rem 0 0.35rem; }
+  .hint { font-weight: 400; color: var(--muted); }
+
+  input {
+    width: 100%;
+    padding: 0.8rem 0.9rem;
+    font: inherit;
+    color: inherit;
+    background: var(--field);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+  input:focus-visible, button:focus-visible, a:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  button {
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    border-radius: 6px;
+    padding: 0.75rem 1.1rem;
+    border: 1px solid transparent;
+  }
+  .primary { background: var(--accent); color: var(--accent-ink); width: 100%; margin-top: 1.4rem; }
+  .primary:disabled { opacity: 0.6; cursor: wait; }
+  .ghost { background: transparent; color: var(--ink); border-color: var(--line); }
+
+  .error { color: var(--error); margin: 0.9rem 0 0; font-weight: 500; }
+  .note { color: var(--muted); margin: 0.9rem 0 0; font-size: 0.92rem; }
+
+  .result { margin-top: 2.2rem; padding-top: 1.3rem; border-top: 2px solid var(--ink); }
+  .short {
+    display: block;
+    font: 600 1.3rem/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: var(--accent);
+    word-break: break-all;
+    margin-bottom: 0.7rem;
+  }
+  .target { color: var(--muted); font-size: 0.92rem; word-break: break-all; margin: 0 0 1rem; }
+  .actions { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+
+  .lookup { margin-top: 3.2rem; padding-top: 1.3rem; border-top: 1px solid var(--line); }
+  .row { display: flex; gap: 0.6rem; }
+  .row input { flex: 1; }
+
+  dl { margin: 1.2rem 0 0; display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1.2rem; }
+  dt { color: var(--muted); }
+  dd { margin: 0; word-break: break-all; }
+  .clicks { font-size: 1.6rem; font-weight: 700; line-height: 1.2; }
+
+  footer { margin-top: 3.2rem; color: var(--muted); font-size: 0.88rem; }
+  footer a { color: inherit; }
+
+  @media (max-width: 480px) {
+    h1 { font-size: 2rem; }
+    main { padding-top: 2.5rem; }
+    .row { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Shorten a link</h1>
+  <p class="lead">Paste a long URL to get a short one that redirects to it. Add your own alias if you want a readable address.</p>
+
+  <form id="form" novalidate>
+    <label for="url">Long URL</label>
+    <input id="url" type="text" inputmode="url" autocomplete="off" placeholder="https://example.com/a/very/long/link">
+
+    <label for="alias">Custom alias <span class="hint">(optional)</span></label>
+    <input id="alias" type="text" autocomplete="off" placeholder="my-link">
+
+    <button id="go" class="primary" type="submit">Shorten link</button>
+  </form>
+
+  <p id="error" class="error" role="alert" hidden></p>
+  <p id="wake" class="note" hidden>The server is waking up from idle. On the free plan this can take up to a minute.</p>
+
+  <section id="result" class="result" aria-live="polite" hidden>
+    <h2>Your short link</h2>
+    <a id="short" class="short" href="#" target="_blank" rel="noopener"></a>
+    <p id="target" class="target"></p>
+    <div class="actions">
+      <button id="copy" class="ghost" type="button">Copy link</button>
+      <button id="seeClicks" class="ghost" type="button">See clicks</button>
+    </div>
+  </section>
+
+  <section class="lookup" aria-labelledby="lookupTitle">
+    <h2 id="lookupTitle">Check clicks for a code</h2>
+    <div class="row">
+      <input id="code" type="text" autocomplete="off" placeholder="Short code, for example aB3xK9" aria-label="Short code">
+      <button id="lookupBtn" class="ghost" type="button">Show clicks</button>
+    </div>
+    <p id="lookupError" class="error" role="alert" hidden></p>
+    <dl id="stats" hidden>
+      <dt>Clicks</dt><dd id="clicks" class="clicks"></dd>
+      <dt>Points to</dt><dd id="statsTarget"></dd>
+      <dt>Created</dt><dd id="statsDate"></dd>
+    </dl>
+  </section>
+
+  <footer>
+    Runs on a free hosting plan, so the first request after a quiet period is slow.
+    Source code on <a href="https://github.com/Aviral-235/UrlShortner_GO">GitHub</a>.
+  </footer>
+</main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  function setError(id, message) {
+    const el = $(id);
+    el.textContent = message;
+    el.hidden = !message;
+  }
+
+  function shortLinkFor(code) {
+    return location.origin + "/redirectUrl/" + encodeURIComponent(code);
+  }
+
+  function explain(status) {
+    if (status === 409) return "That alias is already taken. Try a different one.";
+    if (status === 400) return "Check the link. It must start with http:// or https://.";
+    return "Something went wrong on the server. Try again in a moment.";
+  }
+
+  async function shorten() {
+    const url = $("url").value.trim();
+    const alias = $("alias").value.trim();
+
+    setError("error", "");
+    $("result").hidden = true;
+
+    if (!url) {
+      setError("error", "Enter the link you want to shorten.");
+      $("url").focus();
+      return;
+    }
+
+    const button = $("go");
+    button.disabled = true;
+    button.textContent = "Shortening...";
+    const slowTimer = setTimeout(() => { $("wake").hidden = false; }, 4000);
+
+    try {
+      const endpoint = alias ? "/shortenUrlWithAlias" : "/shortenUrl";
+      const payload = alias ? { urlid: url, alias: alias } : { urlid: url };
+
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) {
+        setError("error", explain(res.status));
+        return;
+      }
+
+      const data = await res.json();
+      const link = shortLinkFor(data.responseid);
+
+      const a = $("short");
+      a.href = link;
+      a.textContent = link;
+      $("target").textContent = "Opens " + url;
+      $("result").dataset.code = data.responseid;
+      $("result").hidden = false;
+    } catch (err) {
+      setError("error", "Could not reach the server. Wait a few seconds and try again.");
+    } finally {
+      clearTimeout(slowTimer);
+      $("wake").hidden = true;
+      button.disabled = false;
+      button.textContent = "Shorten link";
+    }
+  }
+
+  async function lookup() {
+    const code = $("code").value.trim();
+
+    setError("lookupError", "");
+    $("stats").hidden = true;
+
+    if (!code) {
+      setError("lookupError", "Enter a short code.");
+      $("code").focus();
+      return;
+    }
+
+    try {
+      const res = await fetch("/statsUrl/" + encodeURIComponent(code));
+
+      if (res.status === 404) {
+        setError("lookupError", "No link found with that code.");
+        return;
+      }
+      if (!res.ok) {
+        setError("lookupError", explain(res.status));
+        return;
+      }
+
+      const data = await res.json();
+      $("clicks").textContent = data.clicks;
+      $("statsTarget").textContent = data.long_url;
+      $("statsDate").textContent = new Date(data.created_at).toLocaleString();
+      $("stats").hidden = false;
+    } catch (err) {
+      setError("lookupError", "Could not reach the server. Wait a few seconds and try again.");
+    }
+  }
+
+  $("form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    shorten();
+  });
+
+  $("copy").addEventListener("click", async () => {
+    const button = $("copy");
+    try {
+      await navigator.clipboard.writeText($("short").href);
+      button.textContent = "Copied";
+    } catch (err) {
+      button.textContent = "Select the link to copy";
+    }
+    setTimeout(() => { button.textContent = "Copy link"; }, 1800);
+  });
+
+  $("seeClicks").addEventListener("click", () => {
+    $("code").value = $("result").dataset.code || "";
+    lookup();
+  });
+
+  $("lookupBtn").addEventListener("click", lookup);
+  $("code").addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      lookup();
+    }
+  });
+</script>
+</body>
+</html>
